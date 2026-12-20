@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PuraTienda — Productos de calidad</title>
+  <meta name="description" content="PuraTienda: productos de calidad con pago por transferencia QR y entrega a domicilio." />
+  <meta name="theme-color" content="#0d0c0a" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="PuraTienda — Productos de calidad" />
+  <meta property="og:description" content="Pago fácil por transferencia QR y entrega a domicilio." />
+  <meta property="og:image" content="icon-512.png" /> <!-- ✏️ cámbialo por la URL completa de tu web + /icon-512.png -->
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./Css/style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@emailjs/browser@4/dist/email.min.js"></script>
+</head>
+<body>
+  <a class="skip-link" href="#productos">Ir al catálogo</a>
+
+  <!-- ACCESO DE CLIENTES -->
+  <div class="auth-gate checking" id="authGate">
+    <form class="auth-box" id="authForm" onsubmit="submitAuth(event)">
+      <div class="logo">Pura<span>Tienda</span></div>
+      <div class="auth-tabs">
+        <button type="button" class="cat-btn active" id="tabLogin" onclick="setTab(false)">Iniciar sesión</button>
+        <button type="button" class="cat-btn" id="tabReg" onclick="setTab(true)">Crear cuenta</button>
+      </div>
+      <input class="form-input" id="authUser" placeholder="Nombre de usuario" autocomplete="username" autocapitalize="none" />
+      <input class="form-input" id="authPass" type="password" placeholder="Contraseña (mínimo 6)" autocomplete="current-password" />
+      <div class="reg-fields">
+        <input class="form-input" id="regName" placeholder="Nombre y apellidos" />
+        <select class="form-input" id="regProvince" onchange="llenarMunicipios('regTown', this.value)"></select>
+        <select class="form-input" id="regTown"><option value="">Municipio</option></select>
+        <input class="form-input" id="regAddress" placeholder="Calle y número de la casa" />
+        <input class="form-input" id="regPhone" type="tel" placeholder="Teléfono (+53 5XXX XXXX)" />
+      </div>
+      <p class="admin-error" id="authError"></p>
+      <button class="send-order-btn" id="authBtn">Iniciar sesión</button>
+      <button type="button" class="auth-admin" onclick="openAdminLogin()">Administración</button>
+    </form>
+  </div>
+
+  <!-- HEADER -->
+  <header id="mainHeader">
+    <div class="logo">Pura<span>Tienda</span></div>
+    <nav>
+      <a href="#productos">Catálogo</a>
+      <a href="#como-comprar">Cómo comprar</a>
+      <a href="#contacto">Contacto</a>
+    </nav>
+    <div class="header-actions">
+      <button class="admin-btn" id="logoutBtn" onclick="logout()" hidden>Salir</button>
+      <button class="cart-btn" onclick="openCart()" aria-label="Ver pedido, 0 artículos">
+        🛒 Compra
+        <span class="cart-count" id="cartCount">0</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div class="hero-bg"></div>
+    <div class="hero-copy">
+      <p class="hero-tag"><i></i>Envíos en Artemisa</p>
+      <h1>Productos de calidad a tu puerta</h1>
+      <p class="hero-sub">Selección de los mejores productos. Pago fácil por transferencia, entrega rápida donde estés.</p>
+      <div class="hero-cta">
+        <a href="#productos" class="btn-primary">Ver catálogo</a>
+        <a href="#como-comprar" class="btn-ghost">¿Cómo comprar?</a>
+      </div>
+      <ul class="hero-stats">
+        <li><b>QR</b><span>Pago fácil</span></li>
+        <li><b>24 h</b><span>Entrega</span></li>
+        <li><b>2 h</b><span>Confirmación</span></li>
+      </ul>
+    </div>
+    <div class="hero-picks" id="heroPicks" hidden></div>
+  </section>
+
+  <!-- BANNER CÓMO COMPRAR -->
+  <section class="how" id="como-comprar" aria-labelledby="howT">
+    <h2 id="howT">Comprar es fácil</h2>
+    <ol>
+      <li><b>Elige</b><span>Escoge tu producto y agrégalo al carrito.</span></li>
+      <li><b>Paga</b><span>Escanea el QR y transfiere el monto exacto.</span></li>
+      <li><b>Completa tus datos</b><span>Confirma dónde te lo entregamos.</span></li>
+      <li><b>Envía el comprobante</b><span>Sube la foto de la transferencia.</span></li>
+    </ol>
+    <p>Confirmamos tu pedido en menos de 2 horas.</p>
+  </section>
+
+  <!-- CATEGORÍAS -->
+  <div class="categories-bar" id="categoriesBar">
+    <button class="cat-btn active" onclick="filterCategory('todos', this)">Todos</button>
+  </div>
+
+  <!-- PRODUCTOS -->
+  <section class="section" id="productos">
+    <div class="section-header">
+      <h2 class="section-title">Catálogo</h2>
+    </div>
+    <div class="toolbar">
+      <input class="form-input" id="searchBox" type="search" placeholder="Buscar producto…" aria-label="Buscar producto" autocomplete="off" oninput="onSearch(this.value)" />
+      <select class="form-input form-select" aria-label="Ordenar productos" onchange="sortMode=this.value;renderProducts()">
+        <option value="">Ordenar</option><option value="asc">Precio: menor a mayor</option><option value="desc">Precio: mayor a menor</option><option value="az">Nombre A–Z</option>
+      </select>
+    </div>
+    <p class="result-count" id="resultCount" aria-live="polite"></p>
+    <div class="products-grid" id="productsGrid"></div>
+  </section>
+
+  <!-- FOOTER -->
+  <footer id="contacto">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="logo">Pura<span>Tienda</span></div>
+        <p>Productos de calidad con entrega a domicilio.</p>
+      </div>
+      <div class="footer-col" id="nosotros">
+        <h4>Tienda</h4>
+        <a href="#productos">Catálogo</a>
+        <a href="#como-comprar">Cómo comprar</a>
+        
+      </div>
+      <div class="footer-col">
+        <h4>Contacto</h4>
+        <a href="https://wa.me/5352676182" target="_blank" rel="noopener">📱 +53 52676182</a>
+        <a href="mailto:puratienda@gmail.com">📧 puratienda@gmail.com</a>
+      </div>
+    </div>
+    <div class="footer-bottom">
+      <p>© 2026 PuraTienda · Todos los derechos reservados</p>
+      <p>Hecho por Ray · <a href="#" class="admin-link" onclick="openAdminLogin();return false">Administración</a></p>
+    </div>
+  </footer>
+
+  <!-- MODAL PRODUCTO -->
+  <div class="modal-overlay" id="productModal" onclick="closeProductModal(event)">
+    <div class="modal">
+      <div class="modal-img">
+        <img id="modalImg" src="" alt="" />
+      </div>
+      <div class="modal-body">
+        <button class="modal-close" onclick="closeModal()" aria-label="Cerrar">✕</button>
+        <div class="modal-category" id="modalCategory"></div>
+        <div class="modal-name" id="modalName"></div>
+        <div class="modal-desc" id="modalDesc"></div>
+        <div class="modal-price" id="modalPrice"></div>
+        <div class="qty-control">
+          <span class="qty-label">Cantidad</span>
+          <div class="qty-btns">
+            <button class="qty-btn" onclick="changeQty(-1)">−</button>
+            <span class="qty-num" id="qtyNum">1</span>
+            <button class="qty-btn" onclick="changeQty(1)">+</button>
+          </div>
+        </div>
+        <button class="modal-order-btn" id="modalAdd" onclick="addToCartFromModal()">Agregar al carrito</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL CARRITO / PAGO -->
+  <div class="cart-modal-overlay" id="cartModal" onclick="closeCartModal(event)">
+    <div class="cart-modal">
+      <div class="cart-header">
+        <div class="cart-title">Tu pedido</div>
+        <button class="modal-close" onclick="closeCart()" aria-label="Cerrar">✕</button>
+      </div>
+      <div id="cartContent"></div>
+    </div>
+  </div>
+
+  <!-- MODAL LOGIN ADMIN -->
+  <div class="cart-modal-overlay" id="adminLoginModal" onclick="closeAdminLoginModal(event)">
+    <div class="cart-modal admin-login-modal">
+      <div class="cart-header">
+        <div class="cart-title">Acceso admin</div>
+        <button class="modal-close" onclick="closeAdminLogin()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="comprobante-form">
+        <label class="form-label">Gmail de administrador</label>
+        <input class="form-input" type="email" id="adminEmail" placeholder="tucorreo@gmail.com" />
+        <label class="form-label">Contraseña</label>
+        <input class="form-input" type="password" id="adminPassword" placeholder="••••••••" />
+        <p class="admin-error" id="adminLoginError"></p>
+      </div>
+      <button class="send-order-btn" onclick="checkAdminPassword()">Entrar</button>
+    </div>
+  </div>
+
+  <!-- MODAL PANEL ADMIN -->
+  <div class="cart-modal-overlay" id="adminPanelModal" onclick="closeAdminPanelModal(event)">
+    <div class="cart-modal admin-panel-modal">
+      <div class="cart-header">
+        <div class="cart-title">Panel admin</div>
+        <div class="admin-head-actions">
+          <button class="admin-btn" onclick="adminLogout()">Salir</button>
+          <button class="modal-close" onclick="closeAdminPanel()" aria-label="Cerrar">✕</button>
+        </div>
+      </div>
+      <p class="admin-status" id="adminStatus"></p>
+      <div class="admin-card"><div class="admin-bar"><h4 id="ordersTitle">Pedidos recientes</h4>
+        <select class="form-input order-filter" aria-label="Filtrar pedidos" onchange="orderFilter=this.value;renderOrders()"><option value="todos">Todos</option><option>pendiente</option><option>pagado</option><option>entregado</option><option>cancelado</option></select></div>
+        <div id="adminOrders" class="orders-list"></div></div>
+      <div class="admin-card"><h4>Usuarios registrados</h4>
+        <input class="form-input" id="userSearch" type="search" placeholder="Buscar usuario, nombre o teléfono" oninput="renderUsers()" />
+        <div id="adminUsers" class="orders-list"></div></div>
+      <div class="admin-card">
+        <h4>QR de pago del carrito</h4>
+        <div class="admin-qr">
+          <img id="adminQrPreview" alt="QR actual" />
+          <div class="admin-qr-ctrl">
+            <input type="file" id="qrFile" accept="image/*" />
+            <button class="admin-btn" onclick="saveQr()">Guardar nuevo QR</button>
+          </div>
+        </div>
+      </div>
+      <div class="admin-bar"><h4>Productos</h4><button class="btn-primary btn-sm" onclick="openProductForm()">+ Nuevo producto</button></div>
+      <div id="adminProductsList" class="admin-products-list"></div>
+    </div>
+  </div>
+
+  <!-- MODAL FORMULARIO PRODUCTO -->
+  <div class="cart-modal-overlay" id="productFormModal" style="z-index:350" onclick="if(event.target===this)closeProductForm()">
+    <div class="cart-modal">
+      <div class="cart-header">
+        <div class="cart-title" id="pfTitle">Nuevo producto</div>
+        <button class="modal-close" onclick="closeProductForm()" aria-label="Cerrar">✕</button>
+      </div>
+      <div class="comprobante-form">
+        <label class="form-label">Nombre</label><input class="form-input" id="pfName" />
+        <label class="form-label">Categoría</label><input class="form-input" id="pfCategory" list="pfCats" placeholder="Elige o escribe una nueva" /><datalist id="pfCats"></datalist>
+        <label class="form-label">Precio (CUP)</label><input class="form-input" id="pfPrice" type="number" min="0" inputmode="decimal" />
+        <label class="form-label">Etiqueta (opcional)</label><input class="form-input" id="pfBadge" list="pfBadges" placeholder="Nuevo, Oferta, Popular…" /><datalist id="pfBadges"><option value="Nuevo"><option value="Oferta"><option value="Popular"></datalist>
+        <label class="form-label">Descripción</label><textarea class="form-textarea" id="pfDesc"></textarea>
+        <label class="form-label">Foto</label><input type="file" id="pfImage" accept="image/*" onchange="previewPf(this)" />
+        <img id="pfPreview" class="pf-preview" alt="" hidden />
+        <label class="pf-check"><input type="checkbox" id="pfSold" /> Marcar como agotado</label>
+        <p class="admin-error" id="pfError"></p>
+      </div>
+      <button class="send-order-btn" id="pfSave" onclick="saveProduct()">Guardar producto</button>
+    </div>
+  </div>
+
+  <div class="cart-modal-overlay" id="userModal" style="z-index:350" onclick="if(event.target===this)closeUserForm()">
+    <div class="cart-modal">
+      <div class="cart-header"><div class="cart-title">Editar usuario</div><button class="modal-close" onclick="closeUserForm()" aria-label="Cerrar">✕</button></div>
+      <div class="comprobante-form">
+        <label class="form-label">Usuario</label><input class="form-input" id="ufUsername" autocapitalize="none" />
+        <label class="form-label">Nombre y apellidos</label><input class="form-input" id="ufName" />
+        <label class="form-label">Provincia</label><select class="form-input" id="ufProvince" onchange="llenarMunicipios('ufTown', this.value)"></select>
+        <label class="form-label">Municipio</label><select class="form-input" id="ufTown"></select>
+        <label class="form-label">Dirección</label><input class="form-input" id="ufAddress" />
+        <label class="form-label">Teléfono</label><input class="form-input" id="ufPhone" type="tel" />
+        <label class="form-label">Nueva contraseña (opcional)</label><input class="form-input" id="ufPass" type="text" autocomplete="off" />
+        <p class="admin-error" id="ufError"></p>
+      </div>
+      <button class="send-order-btn" onclick="saveUser()">Guardar usuario</button>
+    </div>
+  </div>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="auth.js"></script>
+  <script src="script.js"></script>
+</body>
+</html>
